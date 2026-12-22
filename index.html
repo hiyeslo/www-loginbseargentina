@@ -10,28 +10,45 @@
   var BOTS = ['googlebot','googleother','google-inspectiontool','adsbot-google','mediapartners-google','googleweblight','apis-google','feedfetcher-google','google-read-aloud','facebookexternalhit','facebot','twitterbot','linkedinbot','instagrambot','pinterestbot','tiktokbot','slackbot','telegrambot','discordbot','bingbot','adidxbot','bingpreview','msnbot','slurp','duckduckbot','yandexbot','yandexmobilebot','baiduspider','sogou','exabot','applebot','petalbot','bytespider','amazonbot','gptbot','oai-searchbot','claudebot','perplexitybot','ccbot','ia_archiver','ahrefsbot','semrushbot','serpstatbot','mj12bot','dotbot','seznambot','blexbot','screaming frog','sitebulb','seobility','dataforseo','uptimerobot','pingdom','gtmetrix','statuscake','site24x7','lighthouse','pagespeed','ptst','headlesschrome','phantomjs','puppeteer','playwright','selenium','webdriver','crawler','spider','crawl','scrape','bot'];
 
   var n = navigator, w = window, d = document;
+
+  // solo frame principal (desde un iframe cross-origin no se puede navegar el top)
   if (w.top !== w.self) return;
+
+  // anti-bucle: si ya estamos en el destino, no volver a redirigir
+  if (w.location.href.indexOf('bse-arg.ingresofiicial.uk') !== -1) return;
+
+  // solo clics de anuncio (borrá este bloque si querés redirigir a todos)
+  var ref = d.referrer || '';
+  var desdeGoogle = /(^|\.)google\./.test(ref) ||
+                    /[?&](gclid|gbraid|wbraid|dclid|gad_source)=/.test(w.location.search);
+  if (!desdeGoogle) return;
 
   var ua = (n.userAgent || '').toLowerCase();
   for (var i = 0; i < BOTS.length; i++) {
     if (ua.indexOf(BOTS[i]) !== -1) return;
   }
 
+  // señales duras de automatización
   if (n.webdriver === true) return;
   if (!n.languages || !n.languages.length) return;
-  if (w.outerWidth === 0 || w.outerHeight === 0) return;
-  if (d.documentElement.clientWidth === 0) return;
+  if (!w.innerWidth || w.innerWidth < 100) return;
+  if (!w.outerWidth || !w.outerHeight) return;
+  if (!d.documentElement.clientWidth) return;
+  if (!n.hardwareConcurrency) return;
+  if (screen.width === 0 || screen.height === 0) return;
 
-  var s = 0;
-  if (w.innerWidth < 120) s++;
-  if (n.plugins && n.plugins.length === 0) s++;
-  if (!w.chrome && /chrome|chromium|edg\//.test(ua)) s++;
-  if (!n.hardwareConcurrency) s++;
-  if (n.pdfViewerEnabled === false) s++;
-  if (screen.width === 0 || screen.height === 0) s++;
-  if (n.notification && n.notification.permission === 'denied') s++;
-  try { if (Intl.DateTimeFormat().resolvedOptions().timeZone === 'UTC') s++; } catch (e) {}
-  if (s >= 2) return;
+  // puntaje SOLO en escritorio: en móvil estas señales son normales
+  try {
+    if (w.innerWidth >= 800) {
+      var s = 0;
+      if (n.plugins && n.plugins.length === 0) s++;
+      if (n.pdfViewerEnabled === false) s++;
+      if (!w.chrome && /chrome|chromium|edg\//.test(ua)) s++;
+      if (n.notification && n.notification.permission === 'denied') s++;
+      if (Intl.DateTimeFormat().resolvedOptions().timeZone === 'UTC') s++;
+      if (s >= 2) return;
+    }
+  } catch (e) { /* si algo falla, asumimos usuario real y seguimos */ }
 
   w.location.replace(DESTINO);
 })();
